@@ -1,0 +1,17 @@
+# 本机 / 运行期文件，不入库（仅匹配仓库根目录，避免误伤源码包 com/androidhelp/data）
+/data/
+/release/
+/config.json
+AndroidHelp/local.properties
+AndroidHelp/keystore.properties
+AndroidHelp/*.keystore
+AndroidHelp/*.jks
+AndroidHelpServer/AndroidHelpServer.exe
+AndroidHelpServer/config.json
+AndroidHelpServer/data/
+*.apk
+*.aab
+*.zip
+*.db
+*.db-shm
+*.db-wal

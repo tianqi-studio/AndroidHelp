@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+app/.cxx/
+local.properties
+
+# IDE
+.idea/
+*.iml
+captures/
+
+# 其他
+__pycache__/
+*.pyc
+*.apk
+*.aab
+*.hprof
+.DS_Store
+
+# 签名密钥（切勿提交）
+keystore.properties
+*.keystore
+*.jks

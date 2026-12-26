@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 界面主体由 Jetpack Compose 绘制，这里只提供无 ActionBar 的窗口主题，深浅色跟随系统 -->
+    <style name="Theme.AndroidHelp" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

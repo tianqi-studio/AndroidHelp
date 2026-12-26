@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AndroidHelp</string>
+
+    <!-- 通知渠道 -->
+    <string name="channel_connection_name">连接服务</string>
+    <string name="channel_connection_desc">显示与服务器的长连接状态，提供断开 / 重连操作</string>
+    <string name="channel_screen_name">投屏服务</string>
+    <string name="channel_screen_desc">屏幕采集与编码推流期间的常驻通知</string>
+
+    <!-- 通知文案 -->
+    <string name="notif_connected_title">已连接服务器</string>
+    <string name="notif_connecting_title">正在连接服务器…</string>
+    <string name="notif_reconnecting_title">正在重连服务器…</string>
+    <string name="notif_disconnected_title">未连接服务器</string>
+    <string name="notif_failed_title">连接失败</string>
+    <string name="notif_action_disconnect">断开</string>
+    <string name="notif_action_reconnect">重连</string>
+    <string name="notif_screen_title">正在投屏</string>
+    <string name="notif_screen_text">屏幕正在被远程查看与控制</string>
+    <string name="notif_screen_stop">停止投屏</string>
+</resources>

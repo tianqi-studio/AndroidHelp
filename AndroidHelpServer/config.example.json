@@ -1,0 +1,11 @@
+{
+  "listenAddr": "0.0.0.0:8080",
+  "dataDir": "",
+  "sessionTtlDays": 7,
+  "autoOpenBrowser": true,
+  "tlsCertFile": "",
+  "tlsKeyFile": "",
+  "trustProxy": false,
+  "heartbeatIntervalSec": 20,
+  "maxUploadMB": 4096
+}
