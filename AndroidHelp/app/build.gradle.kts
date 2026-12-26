@@ -31,8 +31,8 @@ android {
         applicationId = "com.androidhelp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             // 真机主流 ABI + 模拟器 x86_64；如只需真机可去掉 x86_64 以减小包体

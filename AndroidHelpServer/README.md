@@ -20,7 +20,7 @@ AndroidHelp 的 Windows 服务端应用：**Go 单文件 exe + `go:embed` 内嵌
 
 ```
 ================================================================
-  AndroidHelp Server v1.0.0（协议版本 1）
+  AndroidHelp Server v1.1.0（协议版本 1）
 ----------------------------------------------------------------
   数据目录 : D:\AndroidHelpServer\data
   配置文件 : D:\AndroidHelpServer\config.json（首次运行已自动生成默认配置）
