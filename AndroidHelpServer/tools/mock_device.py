@@ -4,7 +4,7 @@
 AndroidHelp 最小模拟设备（Mock Device）
 =======================================
 按 docs/PROTOCOL.md（协议版本 1）实现的服务端联调用模拟被控端：
-  - 主动出站连接服务端 /ws，带 Authorization: Bearer <token> 鉴权；
+  - 主动出站连接服务端根路径 /，带 Authorization: Bearer <token> 鉴权；
   - 发送 hello / 回应 ping / 周期上报 device.status；
   - 终端：terminal.open 后输出 mock-sh# 提示符，原样回显输入（Ctrl+C 回显 ^C，exit 结束会话）；
   - 投屏：screen.start 后按协议发送伪造的 SPS/PPS 与 H.264 帧（数据是随机字节，仅用于验证
@@ -14,7 +14,7 @@ AndroidHelp 最小模拟设备（Mock Device）
   - 输入：input.touch/tap/swipe/text/key 返回成功（input.text 校验 ASCII）。
 
 用法：
-  python tools/mock_device.py --url ws://127.0.0.1:8080/ws --token <设备接入 Token> --name "Mock Pixel 8"
+  python tools/mock_device.py --url ws://127.0.0.1:8080/ --token <设备接入 Token> --name "Mock Pixel 8"
 
 依赖：Python 3.9+，websockets >= 13（pip install "websockets>=13"）
 """
@@ -1006,7 +1006,7 @@ def os_urandom_bytes(n: int) -> bytes:
 
 def main():
     ap = argparse.ArgumentParser(description="AndroidHelp 最小模拟设备（联调用）")
-    ap.add_argument("--url", default="ws://127.0.0.1:8080/ws", help="服务端设备接入地址（默认 ws://127.0.0.1:8080/ws）")
+    ap.add_argument("--url", default="ws://127.0.0.1:8080/", help="服务端设备接入地址（默认 ws://127.0.0.1:8080/）")
     ap.add_argument("--token", default="", help="设备接入 Token（控制台「设置」页查看/复制）")
     ap.add_argument("--name", default="Mock Pixel 8", help="设备名（deviceName）")
     ap.add_argument("--model", default="Pixel 8", help="型号")

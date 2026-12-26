@@ -211,7 +211,7 @@ func printBanner(cfg *config.Config, cfgPath, dataDir, dbPath string, addrs conf
 	}
 	if !tlsEnabled {
 		fmt.Println("    提示：局域网使用 ws:// 时，需在手机 App 设置中打开「允许明文 ws（仅局域网/调试）」；")
-		fmt.Println("          公网请通过 frp HTTPS 转发并使用 wss://你的域名/ws。")
+		fmt.Println("          公网请通过 frp HTTPS 转发并使用 wss://你的域名/。")
 	}
 	fmt.Println("  设备接入 Token：请在控制台「设置」页查看 / 复制（请勿泄露给他人）。")
 	fmt.Println(sep)

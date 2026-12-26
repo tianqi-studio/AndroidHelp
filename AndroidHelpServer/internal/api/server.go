@@ -81,7 +81,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/settings/device-token/regenerate", s.handleRegenerateToken)
 	mux.HandleFunc("GET /api/console/ws", s.handleConsoleWS)
 
-	// ---- 设备 WebSocket ----
+	// ---- 设备 WebSocket：根路径 /（"GET /{$}" 只精确匹配根路径，其余路径仍由下方静态前端处理）----
+	// 根路径同时是控制台首页：仅带 "Upgrade: websocket" 的请求走设备接入，普通浏览器访问 / 仍返回控制台页面。
+	mux.HandleFunc("GET /{$}", s.handleDeviceWSOrConsole)
+	// 兼容别名：旧版 Android 客户端会把仅含 "/" 的地址自动补全成 "/ws"，该路由仅用于兼容，控制台与文档不再显示。
 	mux.HandleFunc("GET /ws", s.handleDeviceWS)
 
 	// ---- 未匹配的 /api/ 返回 JSON 404 ----
@@ -93,6 +96,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/", s.handleStatic)
 
 	return s.middleware(mux)
+}
+
+// handleDeviceWSOrConsole 处理根路径 GET：根路径同时是控制台首页与设备 WebSocket 接入点。
+// 带 "Upgrade: websocket" 的请求按设备接入处理（校验设备 Token 后升级）；普通浏览器请求返回控制台首页。
+func (s *Server) handleDeviceWSOrConsole(w http.ResponseWriter, r *http.Request) {
+	if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		s.handleDeviceWS(w, r)
+		return
+	}
+	s.handleStatic(w, r)
 }
 
 func (s *Server) middleware(next http.Handler) http.Handler {

@@ -31,7 +31,7 @@ AndroidHelp 的 Windows 服务端应用：**Go 单文件 exe + `go:embed` 内嵌
     http://localhost:8080
     http://192.168.x.x:8080
   设备接入地址（手机 App「设置 → 服务器地址」填写）:
-    ws://192.168.x.x:8080/ws
+    ws://127.0.0.1:8080/
 ----------------------------------------------------------------
   【首次使用 · 一次性初始化码】
 
@@ -150,9 +150,11 @@ AndroidHelpServer/
 ## 3. 客户端接入说明
 
 - 手机 App「设置 → 服务器地址」支持完整 URL（`wss://host:port/path`、`ws://...`）或只填 `host:port`（自动补全为 `wss://host:port/ws`）。
-- **本服务端的设备 WebSocket 端点是 `/ws`**：
-  - 局域网直连：`ws://<电脑局域网IP>:8080/ws`，同时必须在手机 App 设置里打开「**允许明文 ws（仅局域网/调试）**」开关（客户端默认只允许 `wss://`）；
-  - 公网经 frp HTTPS：`wss://你的域名/ws`（不需要打开明文 ws 开关）。
+- **本服务端的设备 WebSocket 端点是根路径 `/`，默认连接地址为 `ws://127.0.0.1:8080/`**（监听端口改动时地址端口随之变化；启用 TLS 时为 `wss://127.0.0.1:<端口>/`）：
+  - 根路径 `/` 同时是控制台首页：带 `Upgrade: websocket` 头的请求按设备接入处理（校验 `Authorization: Bearer <token>` 后升级），普通浏览器访问 `/` 仍返回控制台页面；
+  - 明文直连：`ws://127.0.0.1:8080/`，同时必须在手机 App 设置里打开「**允许明文 ws（仅局域网/调试）**」开关（客户端默认只允许 `wss://`）；
+  - 公网经 frp HTTPS：`wss://你的域名/`（不需要打开明文 ws 开关）；
+  - 兼容别名：`/ws` 仍保留用于兼容旧版客户端（旧版 Android 客户端会把仅含 `/` 的地址自动补全为 `/ws`），控制台与文档不再显示该地址。
 - **设备 Token**：控制台「设置」页可查看 / 复制 / 重新生成。手机端把 Token 填到 App「设置」的 Token 一栏；客户端连接时放在请求头 `Authorization: Bearer <token>`（不进入 URL）。凭证错误时服务端在 WebSocket 升级阶段返回 HTTP **401**，客户端提示「鉴权失败」并停止自动重连。
 - **重新生成设备 Token**：旧 Token 立即失效，**当前所有在线设备会被立即断开**；需要在每台手机 App 里更新 Token 并重新点「连接」。
 - **设备 ID 派生规则**（协议 `hello` 未携带 deviceId，属服务端实现细节）：`dev-` + `sha256(manufacturer + "\0" + model + "\0" + deviceName + "\0" + kernelVersion)` 的前 12 位十六进制。同一台手机（信息不变）重连会识别为同一设备并替换旧连接；如果在手机 App 里修改了「设备名」，会生成一条新的设备记录，旧记录保留为离线历史。
@@ -254,7 +256,8 @@ kind=2 视频帧: [2 u8][streamId u32][flags u8][ptsUs i64][len u32][H.264 Annex
 | POST | `/api/settings/session-ttl` | `{days}` 1~30（对新登录会话生效） |
 | POST | `/api/settings/device-token/regenerate` | 重新生成设备 Token 并断开所有在线设备（返回 `{deviceToken, disconnected}`） |
 | GET | `/api/console/ws` | 控制台 WebSocket |
-| GET | `/ws` | **设备** WebSocket（请求头 `Authorization: Bearer <token>`） |
+| GET | `/`（带 `Upgrade: websocket`） | **设备** WebSocket（请求头 `Authorization: Bearer <token>`；无 Upgrade 头时返回控制台首页） |
+| GET | `/ws` | 设备 WebSocket 兼容别名（仅兼容旧版客户端，不再对外展示） |
 
 统一错误响应：`{"ok":false,"error":{"code":"E_...","message":"..."}}`；HTTP 状态码按错误类型映射（401 未登录、403 CSRF/权限、404 不存在、429 限流/传输过多、503 设备离线、504 设备超时、502 设备侧错误等）。
 
@@ -285,7 +288,7 @@ localPort = 8080
 ```
 
 - frps 侧需要为该域名提供 HTTPS 入口（frps 的 `vhostHTTPSPort = 443` + 证书配置，或用 nginx / Caddy 终结 TLS 后反代到 frps 或直接反代 `127.0.0.1:8080`，反代时保留 `Host` 头并传递 WebSocket Upgrade 与 `X-Forwarded-For`/`X-Forwarded-Proto`）。
-- 浏览器访问 `https://ah.example.com`；手机 App 填 `wss://ah.example.com/ws`（**不需要**打开「允许明文 ws」）。
+- 浏览器访问 `https://ah.example.com`；手机 App 填 `wss://ah.example.com/`（**不需要**打开「允许明文 ws」）。
 - 若反代改写了 Host，可在 `config.json` 打开 `"trustProxy": true`，服务端会用 `X-Forwarded-For` 做登录限速/日志来源、`X-Forwarded-Proto` 判定 Secure cookie、`X-Forwarded-Host` 参与 Origin 校验。**不在反向代理后面时不要打开**（默认 `false`，不盲信请求头）。
 
 ### 5.2 方案 B：frp HTTP 代理（frp 侧提供 HTTPS）
@@ -300,7 +303,7 @@ localIP = "127.0.0.1"
 localPort = 8080
 ```
 
-- 同样支持 WebSocket Upgrade（`/ws`、`/api/console/ws`）。公网务必配合 frps 的 HTTPS 入口（`vhostHTTPSPort` 或前置反代），不要用明文 HTTP 暴露登录页与 Token。
+- 同样支持 WebSocket Upgrade（`/`（设备接入）与 `/api/console/ws`）。公网务必配合 frps 的 HTTPS 入口（`vhostHTTPSPort` 或前置反代），不要用明文 HTTP 暴露登录页与 Token。
 
 ### 5.3 方案 C：frp TCP 转发（不依赖域名）
 
@@ -313,12 +316,12 @@ localPort = 8080
 remotePort = 18080
 ```
 
-- 若服务端保持 HTTP（方案 C 明文）：手机填 `ws://frp.example.com:18080/ws` 且要打开明文 ws 开关，**仅建议内网或临时调试**；公网明文会暴露密码与 Token。
-- 更好的做法：在 `config.json` 配置 `tlsCertFile` / `tlsKeyFile`（PEM，证书需包含访问域名），并把 `listenAddr` 改为 `0.0.0.0:8443`，然后 frpc TCP 转发本机 8443 → 公网 8443；手机与控制台都走 `wss://` / `https://`（`wss://frp.example.com:8443/ws`）。自签证书需在浏览器端手动信任（手机 OkHttp 不信任自签，建议用正规证书）。
+- 若服务端保持 HTTP（方案 C 明文）：手机填 `ws://frp.example.com:18080/` 且要打开明文 ws 开关，**仅建议内网或临时调试**；公网明文会暴露密码与 Token。
+- 更好的做法：在 `config.json` 配置 `tlsCertFile` / `tlsKeyFile`（PEM，证书需包含访问域名），并把 `listenAddr` 改为 `0.0.0.0:8443`，然后 frpc TCP 转发本机 8443 → 公网 8443；手机与控制台都走 `wss://` / `https://`（`wss://frp.example.com:8443/`）。自签证书需在浏览器端手动信任（手机 OkHttp 不信任自签，建议用正规证书）。
 
 ### 5.4 frp / 反代兼容注意事项
 
-- **WebSocket**：`/ws` 与 `/api/console/ws` 走标准 HTTP/1.1 Upgrade；上面三种方案 frp 均透传 Upgrade，无需额外配置。应用层已有心跳（控制台 25s ping；设备 20s ping + 服务端 15s WS Ping），不要在反代上设过短的 idle timeout（建议 ≥ 300s 或不设）。
+- **WebSocket**：`/`（设备接入）与 `/api/console/ws` 走标准 HTTP/1.1 Upgrade；上面三种方案 frp 均透传 Upgrade，无需额外配置。应用层已有心跳（控制台 25s ping；设备 20s ping + 服务端 15s WS Ping），不要在反代上设过短的 idle timeout（建议 ≥ 300s 或不设）。
 - **大文件上传/下载不被超时打断**：服务端 `http.Server` **未设置 ReadTimeout / WriteTimeout**（只有 `ReadHeaderTimeout=15s`、`IdleTimeout=120s`），上传/下载/WS 长连接不会因服务端超时中断；同时建议在 nginx 等反代上对 `/api/devices/` 放宽 `client_max_body_size`、`proxy_read_timeout`、`proxy_send_timeout`、`proxy_request_buffering off`（如果使用反代）。
 - 服务端不假设能拿到公网 IP、真实客户端 IP 或由自己终结 TLS；`trustProxy` 默认关闭。
 
@@ -373,7 +376,7 @@ remotePort = 18080
 
 ```bash
 pip install "websockets>=13"
-python tools/mock_device.py --url ws://127.0.0.1:8080/ws --token <控制台「设置」页里的设备接入 Token> --name "Mock Pixel 8"
+python tools/mock_device.py --url ws://127.0.0.1:8080/ --token <控制台「设置」页里的设备接入 Token> --name "Mock Pixel 8"
 ```
 
 - 支持参数：`--url`、`--token`、`--name`、`--model`、`--manufacturer`、`--brand`、`--android`、`--sdk`、`--privilege root|shizuku|none`、`--screen-fps`、`--status-interval`、`--chunk-delay`、`--no-screen`（模拟未授权投屏）、`--send-ping`（设备侧主动 ping 测服务端 pong）。
@@ -391,7 +394,7 @@ python tools/mock_device.py --url ws://127.0.0.1:8080/ws --token <控制台「�
 
 | 协议项 | 服务端处理 | 代码位置 |
 |---|---|---|
-| 设备 WebSocket 端点 `/ws` + `Authorization: Bearer <token>`（401/403 在升级阶段返回） | 读取请求头 Token → 常量时间比较 → 不匹配返回 HTTP 401 JSON `E_AUTH_FAILED` → 匹配则升级 WebSocket | `api/transfer_handlers.go: handleDeviceWS`、`auth/auth.go: CheckDeviceToken`、`api/server.go`（路由 `GET /ws`） |
+| 设备 WebSocket 端点 `/`（带 `Upgrade: websocket`）+ `Authorization: Bearer <token>`（401/403 在升级阶段返回） | 读取请求头 Token → 常量时间比较 → 不匹配返回 HTTP 401 JSON `E_AUTH_FAILED` → 匹配则升级 WebSocket；无 Upgrade 头的 `GET /` 返回控制台首页 | `api/transfer_handlers.go: handleDeviceWS`、`api/server.go: handleDeviceWSOrConsole`（路由 `GET /{$}`；`/ws` 为兼容别名）、`auth/auth.go: CheckDeviceToken` |
 | 文本帧上限 2 MiB / 二进制帧上限 1 MiB（含 12 字节头） | 超限文本/二进制帧丢弃并记日志不断线；WebSocket `SetReadLimit(2MiB)` | `hub/device_conn.go: readLoop`、`hub/device_conn.go: handleText/handleBinary` |
 | 信封 `version/id/type/reqId/ts/ok/payload/error` | 结构体 + 请求/响应/事件/hello.ack 构造器；响应按 `reqId` 配对 | `proto/proto.go` |
 | 二进制帧 12 字节大端头 `>BBHII`（type/flags/reserved/channelId/payloadLen） | 编解码/校验长度；常量定义 0x01/0x02/0x10/0x11/0x20/0x21/0x22、flags bit0 | `proto/proto.go: Frame/DecodeFrame/Encode/EncodeOffsetFrame` |
@@ -540,6 +543,7 @@ python tools/mock_device.py --url ws://127.0.0.1:8080/ws --token <控制台「�
    - 登录限速：连续 5 次失败 → 429（retryAfterSeconds=60），锁定期内正确密码同样 429；
    - 重启持久化：会话 cookie、初始化状态、设备历史、日志、设置全部保留；
    - 内置 HTTPS：自签证书 `https://127.0.0.1:18443` 启动、`/api/status` 与首页返回 200，`wss://` 地址在横幅中正确生成。
+   - 根路径设备接入（本次修改，测试端口 18631；默认 8080 时地址即 `ws://127.0.0.1:8080/`）：横幅与 `/api/info` 的 `deviceWsUrls` 为 `["ws://127.0.0.1:18631/"]`；普通 `GET /`（无 Upgrade）返回控制台首页 200；`GET /js/app.js` 返回 200；`GET /api/nope` 返回 404；`GET /ws` 无 Token 返回 401；WebSocket 升级 `/` 错误 Token 返回 401、正确 Token 升级成功；`/ws` 兼容别名升级成功；`tools/mock_device.py --url ws://127.0.0.1:18631/` 完整握手后设备在线（`online=true`）。
 3. **浏览器 UI 测试**（Playwright headless Chromium，1440×920，真实服务端 + mock 设备），23 项断言全部通过，`pageerror` 为 0：
    初始化/登录页 → 空设备提示 → 设备上线显示 → 终端新建/回显/多标签 → 投屏开始/状态参数/快捷键/文本/停止 → 文件浏览/进目录/上级/上传/新建文件夹/删除确认 → 应用列表/搜索/启动/上传 APK 安装 → 状态信息卡/指标卡/折线图 → 设置查看 Token/修改会话时长 → 操作日志 → 欢迎页与刷新后保持登录。
    （说明：浏览器控制台出现的 1 条 401 网络日志是未登录时探测 `/api/me` 的预期结果，不是脚本异常。）

@@ -90,7 +90,7 @@ func (h *Hub) ClientIP(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-// HandleDeviceWS 处理设备 WebSocket 升级（/ws）。鉴权已在调用前通过 Header 校验。
+// HandleDeviceWS 处理设备 WebSocket 升级（根路径 /，兼容别名 /ws）。鉴权已在调用前通过 Header 校验。
 func (h *Hub) HandleDeviceWS(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

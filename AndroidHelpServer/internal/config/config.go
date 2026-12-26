@@ -273,7 +273,9 @@ type AddressInfo struct {
 	DeviceWSURL []string `json:"deviceWsUrls"`
 }
 
-// BuildAddresses 根据监听地址与 TLS 开关计算本机/局域网访问地址。
+// BuildAddresses 根据监听地址与 TLS 开关计算访问地址：
+//   - ConsoleURLs：控制台访问地址（本机 localhost + 局域网 IP，或配置中的监听主机）；
+//   - DeviceWSURL：设备接入地址固定为本机回环地址 + 根路径，默认即 ws://127.0.0.1:8080/（启用 TLS 时为 wss://）。
 func BuildAddresses(listenAddr string, tlsEnabled bool) AddressInfo {
 	scheme := "http"
 	wsScheme := "ws"
@@ -300,7 +302,8 @@ func BuildAddresses(listenAddr string, tlsEnabled bool) AddressInfo {
 		}
 		seen[h] = true
 		info.ConsoleURLs = append(info.ConsoleURLs, fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(h, port)))
-		info.DeviceWSURL = append(info.DeviceWSURL, fmt.Sprintf("%s://%s/ws", wsScheme, net.JoinHostPort(h, port)))
 	}
+	// 设备接入地址统一使用本机回环地址 + 根路径，如 ws://127.0.0.1:8080/
+	info.DeviceWSURL = append(info.DeviceWSURL, fmt.Sprintf("%s://%s/", wsScheme, net.JoinHostPort("127.0.0.1", port)))
 	return info
 }
