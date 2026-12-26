@@ -1,6 +1,8 @@
 package com.androidhelp.di
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
 import com.androidhelp.apps.AppManager
 import com.androidhelp.connection.ConnectionManager
 import com.androidhelp.connection.ConnectionState
@@ -59,6 +61,7 @@ import com.androidhelp.protocol.TouchPayload
 import com.androidhelp.privilege.ShellResult
 import com.androidhelp.screen.ScreenSessionManager
 import com.androidhelp.terminal.TerminalManager
+import com.androidhelp.ui.ProjectionConsentActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +69,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 手动依赖注入容器（不引入 Hilt）：按依赖顺序创建所有单例并完成事件接线。
@@ -99,7 +103,9 @@ class AppGraph(private val app: Application) {
     )
     val terminalManager = TerminalManager(appScope, log, privilegeManager, helperDeployer)
     val inputInjector = InputInjector(appScope, log, privilegeManager, deviceInfoProvider)
-    val screenSessionManager = ScreenSessionManager(app, appScope, log, settingsRepository) { connectionManager }
+    val screenSessionManager = ScreenSessionManager(app, appScope, log, settingsRepository, { connectionManager }) {
+        requestProjectionConsentDialog()
+    }
     val fileManager = FileManager(privilegeManager, log)
     val fileTransferManager = FileTransferManager(
         scope = appScope,
@@ -129,6 +135,38 @@ class AppGraph(private val app: Application) {
     }
 
     private fun currentDeviceName(): String = cachedSettings.deviceName
+
+    /**
+     * 弹出系统投屏确认窗口（ScreenSessionManager 收到 screen.start 且手机端没有授权令牌时调用）。
+     * 优先通过 Root/Shizuku 执行 `am start`（不受 Android 10+ 后台启动 Activity 限制，App 在后台/锁屏也能弹出）；
+     * 无提权或 am start 失败时退回普通 startActivity（需要 App 正处于前台/可见）。
+     * @return 是否已成功发起启动请求
+     */
+    private suspend fun requestProjectionConsentDialog(): Boolean {
+        val component = ComponentName(app, ProjectionConsentActivity::class.java)
+        val intent = Intent().setComponent(component)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val backend = privilegeManager.backend
+        if (backend != null) {
+            val r = withContext(Dispatchers.IO) {
+                runCatching { backend.exec("am start -n ${component.flattenToShortString()}", 8_000L) }
+            }
+            val res = r.getOrNull()
+            if (res != null && res.success) {
+                log.i(TAG, "已通过 ${backend.mode.displayName} 弹出系统投屏确认窗口")
+                return true
+            }
+            log.w(TAG, "通过 ${backend.mode.displayName} 弹出投屏确认窗口失败：${res?.errorSummary ?: r.exceptionOrNull()?.message ?: "未知错误"}，尝试普通方式")
+        }
+        return runCatching {
+            app.startActivity(intent)
+            log.i(TAG, "已通过 startActivity 弹出系统投屏确认窗口")
+            true
+        }.getOrElse {
+            log.w(TAG, "无法弹出系统投屏确认窗口：${it.message ?: it.javaClass.simpleName}")
+            false
+        }
+    }
 
     // ------------------------------------------------------------------
     // 事件接线

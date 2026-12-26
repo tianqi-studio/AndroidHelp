@@ -53,6 +53,15 @@
             </intent-filter>
         </activity>
 
+        <!-- 控制端 screen.start 请求到达且手机端尚无投屏令牌时，自动弹出系统投屏确认窗口（透明无界面） -->
+        <activity
+            android:name=".ui.ProjectionConsentActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AndroidHelp.Transparent" />
+
         <!-- 常驻前台服务：承载 WebSocket 长连接、终端、投屏、文件传输等全部会话 -->
         <service
             android:name=".service.ConnectionService"

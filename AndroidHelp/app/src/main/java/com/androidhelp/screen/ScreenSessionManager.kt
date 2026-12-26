@@ -35,6 +35,10 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * 状态机：Idle →（用户授权）PermissionReady →（控制端 screen.start）Starting → Running
  *        →（停止/系统停止/错误/断线）Idle / Error。
+ *
+ * 自动弹窗：收到 screen.start 时若还没有可用令牌，会调用 [launchProjectionConsent] 在手机端拉起
+ * 系统投屏确认窗口（MediaProjection consent），用户点「允许」后自动继续本次投屏；点「拒绝」/超时则返回
+ * E_SCREEN_PERMISSION_REQUIRED。用户也可以提前在「权限」页点「授权投屏」预授权一次。
  */
 class ScreenSessionManager(
     context: Context,
@@ -42,6 +46,7 @@ class ScreenSessionManager(
     private val log: LogRepository,
     private val settingsRepository: SettingsRepository,
     private val transportProvider: () -> Transport,
+    private val launchProjectionConsent: suspend () -> Boolean = { false },
 ) {
     private val appContext = context.applicationContext
 
@@ -73,6 +78,9 @@ class ScreenSessionManager(
 
     @Volatile private var pendingToken: ProjectionToken? = null
     @Volatile private var pendingStart: StartRequest? = null
+
+    /** screen.start 触发自动弹窗时，等待用户确认系统投屏授权的结果（token / null=拒绝） */
+    @Volatile private var awaitingPermission: CompletableDeferred<ProjectionToken?>? = null
     @Volatile private var engine: ScreenCaptureEngine? = null
     @Volatile private var startDeferred: CompletableDeferred<ScreenStartedPayload>? = null
     @Volatile private var currentStreamId: Int = 0
@@ -88,17 +96,28 @@ class ScreenSessionManager(
     // 授权令牌（由 MainActivity 的 MediaProjection 授权回调调用）
     // ------------------------------------------------------------------
 
-    /** 用户完成系统投屏授权弹窗后调用；令牌先暂存，等控制端 screen.start 时使用。 */
+    /**
+     * 用户完成系统投屏授权弹窗后调用（提前点「授权投屏」或自动弹窗都会走这里）：
+     * 若当前有 screen.start 请求正在等待授权，则直接把令牌交给它继续启动投屏；否则暂存为预授权令牌。
+     */
     fun onPermissionGranted(resultCode: Int, data: Intent?) {
+        val awaiting = awaitingPermission
         if (resultCode == Activity.RESULT_OK && data != null) {
-            pendingToken = ProjectionToken(resultCode, data)
-            val st = _uiState.value
-            if (st is UiState.Idle || st is UiState.Error || st is UiState.PermissionReady) {
-                setState(UiState.PermissionReady)
+            val token = ProjectionToken(resultCode, data)
+            if (awaiting != null && !awaiting.isCompleted) {
+                awaiting.complete(token)
+                log.i(TAG, "已获得投屏授权令牌（用于本次控制端投屏请求；Android 14+ 每次授权只可用于一次投屏会话）")
+            } else {
+                pendingToken = token
+                val st = _uiState.value
+                if (st is UiState.Idle || st is UiState.Error || st is UiState.PermissionReady) {
+                    setState(UiState.PermissionReady)
+                }
+                log.i(TAG, "已获得投屏授权令牌（Android 14+：每次授权只可用于一次投屏会话）")
             }
-            log.i(TAG, "已获得投屏授权令牌（Android 14+：每次授权只可用于一次投屏会话）")
         } else {
             log.w(TAG, "用户取消了投屏授权")
+            if (awaiting != null && !awaiting.isCompleted) awaiting.complete(null)
         }
     }
 
@@ -108,13 +127,9 @@ class ScreenSessionManager(
 
     /** 处理 screen.start 请求，挂起直到投屏管线就绪或失败。 */
     suspend fun start(request: ScreenStartPayload): ScreenStartedPayload {
-        if (engine != null || pendingStart != null) {
+        if (engine != null || pendingStart != null || awaitingPermission != null) {
             throw ProtocolException(ErrorCode.SCREEN_ALREADY_RUNNING, "投屏会话已在进行中")
         }
-        val token = pendingToken ?: throw ProtocolException(
-            ErrorCode.SCREEN_PERMISSION_REQUIRED,
-            "手机端尚未授权投屏：请在 App 的「权限引导」页点击「授权投屏」后重试",
-        )
         val settings = settingsRepository.settings.first()
         val scale = (request.scale ?: settings.screenScale).trim().lowercase()
         if (scale !in AppSettings.SCREEN_SCALES) {
@@ -123,6 +138,9 @@ class ScreenSessionManager(
         val bitRate = (request.bitRate ?: (settings.screenBitRateKbps * 1000)).coerceIn(100_000, 50_000_000)
         val frameRate = (request.frameRate ?: settings.screenFrameRate).coerceIn(5, 60)
         val params = ScreenCaptureParams(scale, bitRate, frameRate)
+
+        // 优先使用已有令牌（权限页预授权）；没有令牌时自动弹出系统投屏确认窗口，等用户点「允许」后继续
+        val token = pendingToken ?: awaitProjectionConsent()
 
         val sid = streamIds.getAndIncrement()
         val deferred = CompletableDeferred<ScreenStartedPayload>()
@@ -154,6 +172,41 @@ class ScreenSessionManager(
         }
     }
 
+    /**
+     * 控制端发来 screen.start 但手机端尚无可用投屏令牌时：拉起手机端的系统投屏确认窗口并挂起等待结果。
+     * 用户点「允许」→ 返回一次性令牌；点「拒绝」/ 取消 / 超时 / 无法弹窗 → 抛 E_SCREEN_PERMISSION_REQUIRED。
+     */
+    private suspend fun awaitProjectionConsent(): ProjectionToken {
+        val deferred = CompletableDeferred<ProjectionToken?>()
+        awaitingPermission = deferred
+        log.i(TAG, "收到控制端投屏请求（screen.start），当前没有可用投屏授权：正在手机端弹出系统投屏确认窗口，等待用户点击「允许」…")
+        try {
+            val launched = try {
+                launchProjectionConsent()
+            } catch (e: Exception) {
+                log.w(TAG, "拉起投屏确认窗口异常：${e.message}")
+                false
+            }
+            if (!launched) {
+                throw ProtocolException(
+                    ErrorCode.SCREEN_PERMISSION_REQUIRED,
+                    "无法自动弹出投屏确认窗口：请打开 AndroidHelp App，在「权限」页点击「授权投屏」后重试",
+                )
+            }
+            val token = withTimeout(PERMISSION_WAIT_TIMEOUT_MS) { deferred.await() }
+                ?: throw ProtocolException(ErrorCode.SCREEN_PERMISSION_REQUIRED, "用户拒绝了投屏授权（已取消系统确认窗口）")
+            log.i(TAG, "用户已在手机上允许投屏授权，继续启动投屏")
+            return token
+        } catch (e: TimeoutCancellationException) {
+            throw ProtocolException(
+                ErrorCode.SCREEN_PERMISSION_REQUIRED,
+                "等待手机端确认投屏授权超时（${PERMISSION_WAIT_TIMEOUT_MS / 1000} 秒），请在手机上点击「允许」后重试",
+            )
+        } finally {
+            if (awaitingPermission === deferred) awaitingPermission = null
+        }
+    }
+
     /** 处理 screen.stop 请求。 */
     suspend fun stop(requestedStreamId: Int?): Boolean {
         val sid = currentStreamId
@@ -165,6 +218,13 @@ class ScreenSessionManager(
             if (pendingStart != null) {
                 val pe = ProtocolException(ErrorCode.CANCELLED, "投屏尚未启动完成，已取消")
                 abortPendingStart(pe)
+                throw pe
+            }
+            val awaiting = awaitingPermission
+            if (awaiting != null) {
+                val pe = ProtocolException(ErrorCode.CANCELLED, "等待用户确认投屏授权期间被控制端取消")
+                awaitingPermission = null
+                if (!awaiting.isCompleted) awaiting.completeExceptionally(pe)
                 throw pe
             }
             throw ProtocolException(ErrorCode.SCREEN_NOT_RUNNING, "当前没有正在进行的投屏会话")
@@ -233,14 +293,23 @@ class ScreenSessionManager(
         finishSession(currentStreamId, "user", "用户从通知栏停止了投屏")
     }
 
-    /** WebSocket 连接断开时调用：停止投屏并作废一次性授权令牌。 */
+    /** WebSocket 连接断开时调用：停止投屏、取消等待中的授权弹窗并作废一次性授权令牌。 */
     fun stopByDisconnect() {
         val eng = engine
         val pending = pendingStart
-        if (eng == null && pending == null) return
+        val awaiting = awaitingPermission
+        if (eng == null && pending == null && awaiting == null) return
         engine = null
         pendingStart = null
+        awaitingPermission = null
         if (eng != null) runCatching { eng.stop() }
+        if (awaiting != null && !awaiting.isCompleted) {
+            awaiting.completeExceptionally(ProtocolException(ErrorCode.SCREEN_UNAVAILABLE, "连接已断开，已取消等待投屏授权"))
+        }
+        if (eng == null && pending == null) {
+            log.i(TAG, "连接断开，已取消等待中的投屏授权确认")
+            return
+        }
         val sid = currentStreamId
         val def = startDeferred
         startDeferred = null
@@ -350,5 +419,8 @@ class ScreenSessionManager(
     companion object {
         private const val TAG = "ScreenSession"
         private const val START_TIMEOUT_MS = 15_000L
+
+        /** screen.start 自动弹出系统投屏确认窗口后，等待用户点「允许/拒绝」的最长时间 */
+        private const val PERMISSION_WAIT_TIMEOUT_MS = 60_000L
     }
 }

@@ -137,7 +137,7 @@ AndroidHelp/
    - 通知权限（Android 13+ 需运行时授权，用于常驻通知与「断开/重连/停止投屏」按钮）；
    - 电池优化白名单（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，降低后台被杀概率）；
    - 开机自启开关（在开关打开且已配置服务器时生效；厂商自启动管理请到系统设置里手动允许）；
-   - **投屏授权**：点「授权投屏」在系统弹窗中同意。注意 **Android 14+ 每次授权只能用于一次投屏会话**，投屏停止/断线/出错后需要回来重新点一次（`screen.start` 会返回 `E_SCREEN_PERMISSION_REQUIRED` 提示控制端）。
+   - **投屏授权**：无需提前手动授权——控制端发起投屏（`screen.start`）时，App 会通过 Root/Shizuku 的 `am start`（无提权时退回普通 `startActivity`）自动拉起透明 Activity 并弹出系统投屏确认窗口，用户点「允许」后当前 `screen.start` 请求自动继续并开始投屏；点「拒绝」/取消/60 秒超时返回 `E_SCREEN_PERMISSION_REQUIRED`。也可以在「权限」页提前点「授权投屏」预授权一次（下次 `screen.start` 直接消费该令牌）。注意 **Android 14+ 每次授权只能用于一次投屏会话**，投屏停止/断线/出错后，下次 `screen.start` 会重新弹窗确认。
 4. **设置页**填写：
    - 服务器地址：如 `wss://your.server:8443/`（根路径 `/`），或只填 `your.server:8443`（自动补全为 `wss://your.server:8443/`）。局域网联调 mock 时填 `ws://<电脑IP>:8765/` 并打开「允许明文 ws（仅局域网/调试）」开关（默认关闭）；
    - Token：连接时放入请求头 `Authorization: Bearer <token>`，不拼接到 URL；密文显示，可点「显示」查看；
@@ -166,7 +166,7 @@ python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path / --token 123456
 | `info` / `status` | 发送 `device.info.get` / `device.status.get` |
 | `ping` | 主动 ping 客户端并打印 RTT |
 | `term-open [cols rows]`、`term-input <文本>`、`term-ctrlc`、`term-resize <c> <r>`、`term-close` | 终端：控制台会实时打印手机 PTY 的输出回显（如 `term-input id`、`term-input top`） |
-| `screen-start [scale] [bitrate] [fps]`、`keyframe`、`screen-stop` | 投屏（打印 SPS/PPS、关键帧计数；需先在手机点「授权投屏」） |
+| `screen-start [scale] [bitrate] [fps]`、`keyframe`、`screen-stop` | 投屏（打印 SPS/PPS、关键帧计数；无令牌时手机会自动弹出系统投屏确认窗口，点「允许」即可） |
 | `tap <x> <y> [ms]`、`swipe <x1> <y1> <x2> <y2> [ms]`、`touch <down\|move\|up> <x> <y>`、`text <ascii>`、`key <name>` | 输入注入（坐标 0~1 归一化） |
 | `ls <path>`、`stat <path>`、`mkdir <path>`、`rm <path> [recursive]`、`mv <src> <dst>` | 文件管理 |
 | `download <remotePath> [localPath]`、`upload <localPath> <remotePath>` | 文件下载 / 上传（0x20 / 0x21 二进制数据块） |
@@ -203,7 +203,7 @@ python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path / --token 123456
 3. **输入注入性能受 `input` 命令机制限制**：Android 的 `input` 每次调用都会启动一个 `app_process`（实测经验约 100~400ms，视机型而定），因此控制端逐条发 `input.touch` 的 MOVE 事件无法达到 60fps 的丝滑拖动。本实现通过“常驻 shell 顺序执行 + 队尾 MOVE 合并”避免越拖越卡；**需要平滑滑动/惯性滑动请直接使用 `input.swipe`**（单条 `input swipe` 命令内部由系统平滑插值）。Android 8~10 没有 `input motionevent`，`input.touch` 会降级为：down 记起点、move 记最新点、up 时用一条 `input swipe x1 y1 x2 y2 <按住ms>` 完成整段手势（不再逐事件注入）。
 4. **`input text` 仅支持 ASCII 可见字符（0x20~0x7E）**：Android 的 `input text` 基于虚拟键盘字符映射表，中文/emoji/换行无法可靠注入；客户端对非 ASCII 文本明确返回 `E_UNSUPPORTED_TEXT` 并说明原因（不会静默输入错误内容）。需要中文输入时需借助输入法/剪贴板方案（本客户端不实现）。
 5. **锁屏与息屏**：不绕过锁屏密码；安全锁屏（PIN/图案/密码）无法解锁；息屏时无法录屏（VirtualDisplay 无新帧，控制端应先 `input.key wakeup` 亮屏）；部分系统在锁屏/息屏时可能限制 `input` 注入。
-6. **投屏授权（Android 14+）**：一个 MediaProjection 令牌只能用于一次 `createVirtualDisplay()`（一次投屏会话）。会话停止、编码出错、连接断开后令牌作废，必须由手机用户重新点「授权投屏」；这是平台安全限制，客户端没有绕过也不应绕过。
+6. **投屏授权（Android 14+）**：一个 MediaProjection 令牌只能用于一次 `createVirtualDisplay()`（一次投屏会话）。会话停止、编码出错、连接断开后令牌作废，下次 `screen.start` 会再次自动弹出系统确认窗口，由手机用户重新点「允许」（或在「权限」页提前点「授权投屏」）；这是平台安全限制，客户端没有绕过也不应绕过。自动弹窗通过 `ProjectionConsentActivity`（透明 Activity）调用系统 `createScreenCaptureIntent()` 实现；App 在后台时优先用 Root/Shizuku 的 `am start` 拉起（绕过 Android 10+ 后台启动 Activity 限制），无提权时退回 `startActivity`，此时若系统拦截后台启动，需要用户手动打开 App 点「授权投屏」或重试。
 7. **投屏分辨率**：`1080p`/`720p` 本实现定义为**短边上限**（不放大）；会按编码器 `widthAlignment/heightAlignment` 与支持范围对齐/夹取，若编码器不支持目标尺寸会逐步缩小；个别机型编码器初始化失败会返回 `E_ENCODER_ERROR`（错误信息带原因）。
 8. **文件**：
    - 文件列表依赖 `stat -c` 的制表符分隔输出，**文件名包含换行符（\n）时无法正确解析**（极端边角情况；文件名含制表符时列表可解析，但若同时是断链符号链接等特殊情况可能异常）；

@@ -165,7 +165,12 @@ fun PermissionScreen(
             }
             StatusLine(color = sColor, text = sText)
             Text(
-                "Android 14+ 要求：每次投屏会话都必须重新授权（一次授权令牌只能创建一次 VirtualDisplay），投屏停止或连接断开后需要重新授权。",
+                "控制端每次请求投屏（screen.start）时，手机端会自动弹出系统投屏确认窗口，点「允许」即开始投屏；也可以在这里提前点「授权投屏」预授权一次。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "Android 14+ 要求：每个投屏会话都必须由用户确认一次（一次授权令牌只能创建一次 VirtualDisplay），投屏停止或连接断开后下次请求会再次弹窗确认。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
