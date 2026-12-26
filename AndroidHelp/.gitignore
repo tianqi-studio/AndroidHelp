@@ -18,8 +18,3 @@ __pycache__/
 *.aab
 *.hprof
 .DS_Store
-
-# 签名密钥（切勿提交）
-keystore.properties
-*.keystore
-*.jks

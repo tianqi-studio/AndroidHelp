@@ -90,7 +90,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 supportingText = {
-                    Text("支持完整 URL（wss://host:port/path）；只填 host:port 时自动补全为 wss://host:port/ws")
+                    Text("支持完整 URL（wss://host:port/path）；只填 host:port 或根路径时默认连接 wss://host:port/（根路径 /）")
                 },
             )
             OutlinedTextField(

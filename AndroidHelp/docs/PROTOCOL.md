@@ -21,8 +21,8 @@ AndroidHelp 客户端是**被控端**：
 
 | 项目 | 规则 |
 |---|---|
-| 服务器地址 | 设置项。支持完整 URL：`wss://host:port/path`（可带查询串）；只填 `host:port` 时自动补全为 `wss://host:port/ws` |
-| 默认路径 | 路径为空或 `/` 时补全为 `/ws` |
+| 服务器地址 | 设置项。支持完整 URL：`wss://host:port/path`（可带查询串）；只填 `host:port` 时自动补全为 `wss://host:port/` |
+| 默认路径 | 路径为空或 `/` 时使用根路径 `/`（不再自动补全 `/ws`） |
 | 默认协议 | 只允许 `wss://`；`ws://` 必须由手机用户在「设置」中显式开启「允许明文 ws（仅局域网/调试）」开关（默认关闭） |
 | 鉴权 | 连接时带请求头 `Authorization: Bearer <token>`（设置里的 Token 为空时不带该头）。凭证错误服务端应在 WebSocket 升级阶段返回 HTTP 401/403，客户端会提示「鉴权失败」并停止自动重连 |
 | 其它请求头 | `User-Agent: AndroidHelp/<版本名>` |

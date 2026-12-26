@@ -2,7 +2,7 @@ package com.androidhelp.data
 
 /** App 设置项（全部持久化在 DataStore Preferences 中）。 */
 data class AppSettings(
-    /** 服务器地址：完整 ws/wss URL，或 host:port（自动补全 wss:// 与 /ws） */
+    /** 服务器地址：完整 ws/wss URL，或 host:port（自动补全 wss:// 与根路径 /） */
     val serverUrl: String = "",
     /** 鉴权 Token，连接时放入 Authorization: Bearer 请求头（不会拼接到 URL） */
     val token: String = "",

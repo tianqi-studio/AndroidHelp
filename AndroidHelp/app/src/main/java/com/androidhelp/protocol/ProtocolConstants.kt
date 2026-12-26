@@ -8,8 +8,8 @@ object Protocol {
     /** 协议版本号，握手时通过 hello.version / hello.payload.protocolVersion 携带 */
     const val VERSION = 1
 
-    /** 用户只填 host:port 时自动补全的默认路径 */
-    const val DEFAULT_WS_PATH = "/ws"
+    /** 用户只填 host:port（或路径为空 / 仅 "/"）时使用的默认路径：根路径 "/" */
+    const val DEFAULT_WS_PATH = "/"
 
     /** 客户端应用层心跳间隔（毫秒） */
     const val DEFAULT_HEARTBEAT_INTERVAL_MS = 20_000L

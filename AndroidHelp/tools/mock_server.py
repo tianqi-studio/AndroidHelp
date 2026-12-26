@@ -7,8 +7,8 @@ AndroidHelp 最小模拟服务端（仅用于本地联调验证 Android 客户�
     Python 3.9+，websockets >= 13（pip install "websockets>=13"）
 
 用法：
-    python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path /ws --token 123456
-    （不传 --token 则不校验鉴权；客户端设置里填 ws://<电脑IP>:8765/ws 并打开「允许明文 ws」，
+    python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path / --token 123456
+    （不传 --token 则不校验鉴权；客户端设置里填 ws://<电脑IP>:8765/ 并打开「允许明文 ws」，
       或经 TLS 反向代理后填 wss://...）
 
 已实现（足够验证客户端主链路）：
@@ -119,7 +119,7 @@ HELP_TEXT = """
 
 
 class MockServer:
-    def __init__(self, path: str = "/ws", token: str = ""):
+    def __init__(self, path: str = "/", token: str = ""):
         self.path = path
         self.token = token
         self.conn = None
@@ -667,7 +667,7 @@ def main():
     parser = argparse.ArgumentParser(description="AndroidHelp 最小模拟服务端")
     parser.add_argument("--host", default="0.0.0.0", help="监听地址（默认 0.0.0.0）")
     parser.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
-    parser.add_argument("--path", default="/ws", help="WebSocket 路径（默认 /ws）")
+    parser.add_argument("--path", default="/", help="WebSocket 路径（默认 /，根路径）")
     parser.add_argument("--token", default="", help="要求的 Bearer Token（留空不校验鉴权）")
     args = parser.parse_args()
     try:

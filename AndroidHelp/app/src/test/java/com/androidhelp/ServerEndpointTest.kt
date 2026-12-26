@@ -13,18 +13,18 @@ class ServerEndpointTest {
     @Test
     fun hostPort_completesToWssDefaultPath() {
         val ep = ServerEndpoint.normalize("example.com:8443", allowInsecureWs = false)
-        assertEquals("wss://example.com:8443/ws", ep.wsUrl)
+        assertEquals("wss://example.com:8443/", ep.wsUrl)
         assertEquals("wss", ep.scheme)
         assertEquals("example.com", ep.host)
         assertEquals(8443, ep.port)
-        assertEquals("/ws", ep.path)
+        assertEquals("/", ep.path)
         assertFalse(ep.isInsecure)
     }
 
     @Test
     fun hostOnly_completesToWssAndDefaultPortOmitted() {
         val ep = ServerEndpoint.normalize("example.com", allowInsecureWs = false)
-        assertEquals("wss://example.com/ws", ep.wsUrl)
+        assertEquals("wss://example.com/", ep.wsUrl)
         assertEquals(443, ep.port)
     }
 
@@ -37,9 +37,26 @@ class ServerEndpointTest {
     }
 
     @Test
-    fun rootPath_isReplacedWithDefaultPath() {
+    fun rootPath_isKeptAsRootPath() {
         val ep = ServerEndpoint.normalize("wss://example.com/", allowInsecureWs = false)
-        assertEquals("wss://example.com/ws", ep.wsUrl)
+        assertEquals("wss://example.com/", ep.wsUrl)
+        assertEquals("/", ep.path)
+    }
+
+    @Test
+    fun rootPath_withPortAndInsecureWs_isKeptAsEntered() {
+        val ep = ServerEndpoint.normalize("ws://127.0.0.1:8080/", allowInsecureWs = true)
+        assertEquals("ws://127.0.0.1:8080/", ep.wsUrl)
+        assertEquals("/", ep.path)
+        assertEquals(8080, ep.port)
+        assertTrue(ep.isInsecure)
+    }
+
+    @Test
+    fun rootPath_withoutTrailingSlash_getsRootPath() {
+        val ep = ServerEndpoint.normalize("wss://example.com:8443", allowInsecureWs = false)
+        assertEquals("wss://example.com:8443/", ep.wsUrl)
+        assertEquals("/", ep.path)
     }
 
     @Test
@@ -63,7 +80,7 @@ class ServerEndpointTest {
     @Test
     fun hostPort_withInsecureEnabled_stillDefaultsToWss() {
         val ep = ServerEndpoint.normalize("192.168.1.10:8765", allowInsecureWs = true)
-        assertEquals("wss://192.168.1.10:8765/ws", ep.wsUrl)
+        assertEquals("wss://192.168.1.10:8765/", ep.wsUrl)
     }
 
     @Test

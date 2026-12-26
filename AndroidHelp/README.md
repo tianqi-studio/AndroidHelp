@@ -12,7 +12,7 @@ AndroidHelp 是一个**远程设备管理工具的 Android 被控端**：手机�
 
 App 本地界面（Jetpack Compose，简体中文）只负责：首次配置、权限引导与状态检测、连接状态、日志查看、设置与 PTY 调试页。**不监听任何端口，不接受入站连接**；唯一对外网络行为是作为 WebSocket 客户端连接服务器（`wss://`，可选允许 `ws://`）。
 
-> Windows 服务端见同仓库 [`../AndroidHelpServer`](../AndroidHelpServer)。仓库内另附 `tools/mock_server.py` 最小模拟服务端用于联调。
+> 服务端不在本仓库范围内（由用户以后自己编写）。仓库内附 `tools/mock_server.py` 最小模拟服务端用于联调。
 > 通信协议见 [`docs/PROTOCOL.md`](docs/PROTOCOL.md)。
 
 ---
@@ -139,7 +139,7 @@ AndroidHelp/
    - 开机自启开关（在开关打开且已配置服务器时生效；厂商自启动管理请到系统设置里手动允许）；
    - **投屏授权**：点「授权投屏」在系统弹窗中同意。注意 **Android 14+ 每次授权只能用于一次投屏会话**，投屏停止/断线/出错后需要回来重新点一次（`screen.start` 会返回 `E_SCREEN_PERMISSION_REQUIRED` 提示控制端）。
 4. **设置页**填写：
-   - 服务器地址：如 `wss://your.server:8443/ws`，或只填 `your.server:8443`（自动补全为 `wss://your.server:8443/ws`）。局域网联调 mock 时填 `ws://<电脑IP>:8765/ws` 并打开「允许明文 ws（仅局域网/调试）」开关（默认关闭）；
+   - 服务器地址：如 `wss://your.server:8443/`（根路径 `/`），或只填 `your.server:8443`（自动补全为 `wss://your.server:8443/`）。局域网联调 mock 时填 `ws://<电脑IP>:8765/` 并打开「允许明文 ws（仅局域网/调试）」开关（默认关闭）；
    - Token：连接时放入请求头 `Authorization: Bearer <token>`，不拼接到 URL；密文显示，可点「显示」查看；
    - 设备名、自动重连、开机自启、投屏参数（原画/1080p/720p、码率、帧率）、状态上报间隔（1~60s，默认 5s）、日志级别；
    - 点「保存连接配置」（修改后需重新连接生效）。
@@ -154,11 +154,11 @@ AndroidHelp/
 
 ```bash
 pip install "websockets>=13"
-python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path /ws --token 123456
+python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path / --token 123456
 # 不传 --token 则不校验鉴权
 ```
 
-- 手机与电脑同一局域网：手机「设置」里填 `ws://<电脑IP>:8765/ws`、Token 填 `123456`，打开「允许明文 ws」→ 首页点「连接」；
+- 手机与电脑同一局域网：手机「设置」里填 `ws://<电脑IP>:8765/`、Token 填 `123456`，打开「允许明文 ws」→ 首页点「连接」；
 - 服务端启动后终端进入 `mock>` 控制台（即“控制端”），输入 `help` 查看全部命令，常用：
 
 | 命令 | 作用 |
@@ -219,7 +219,7 @@ python3 tools/mock_server.py --host 0.0.0.0 --port 8765 --path /ws --token 12345
 
 | 假设 | 取值 |
 |---|---|
-| 默认 WebSocket 路径 | `/ws`（用户只填 `host:port` 或路径为 `/` 时） |
+| 默认 WebSocket 路径 | `/`（根路径；用户只填 `host:port` 或路径为空 / `/` 时，不再自动补全 `/ws`） |
 | `host:port` 无协议时的默认协议 | 始终 `wss://`（即使开启了「允许明文 ws」也不自动变 `ws://`，避免误连明文；需要 ws 请显式写 `ws://`） |
 | 心跳间隔 / 超时 | 默认 20s / 10s；`hello.ack.heartbeatIntervalMs` 仅在 5s~120s 内采纳 |
 | 重连退避 | 1s、2s、4s、8s、16s、30s 封顶，±10% 抖动；鉴权失败（401/403）与 `hello.ack ok=false` 不自动重试，`autoReconnect=false` 时不重试 |
