@@ -142,8 +142,8 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 onCheckedChange = { viewModel.setAutoReconnect(it) },
             )
             SwitchRow(
-                title = "允许明文 ws（仅局域网/调试）",
-                subtitle = "默认只允许加密的 wss://；开启后才允许连接 ws:// 地址（token 会明文传输）",
+                title = "允许明文 ws",
+                subtitle = "默认开启：允许连接 ws:// 地址（如 frp/内网穿透节点、局域网 mock；Token 会明文传输）；关闭后仅允许加密的 wss://",
                 checked = settings.allowInsecureWs,
                 onCheckedChange = { viewModel.setAllowInsecureWs(it) },
             )

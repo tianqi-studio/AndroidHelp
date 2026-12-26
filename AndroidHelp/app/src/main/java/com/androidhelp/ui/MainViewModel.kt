@@ -131,6 +131,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { graph.settingsRepository.setFirstLaunchPermissionPromptShown(true) }
     }
 
+    /** 标记「首次启动配置服务器」对话框已展示（保存或跳过后调用），之后不再弹出。 */
+    fun markFirstLaunchServerSetupShown() {
+        viewModelScope.launch { graph.settingsRepository.setFirstLaunchServerSetupShown(true) }
+    }
+
     // ------------------------------------------------------------------
     // 设置项
     // ------------------------------------------------------------------

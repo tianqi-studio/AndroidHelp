@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.androidhelp.privilege.ShizukuStatus
 import com.androidhelp.screen.ScreenSessionManager
 import com.androidhelp.ui.components.FirstLaunchPermissionDialog
+import com.androidhelp.ui.components.FirstLaunchServerSetupDialog
 
 /**
  * 单 Activity + Compose 多页面：
@@ -35,6 +36,9 @@ import com.androidhelp.ui.components.FirstLaunchPermissionDialog
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
+
+    /** 首次启动「配置服务器」对话框是否显示（权限引导结束后由 Activity 侧置 true，Compose 读取并渲染） */
+    private val serverSetupDialogVisible = mutableStateOf(false)
 
     // ------------------------------------------------------------------
     // 「授予全部权限」顺序引导的状态机（仅首次启动弹窗点「授予全部权限」时启用）
@@ -75,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
                 var showFirstLaunchDialog by rememberSaveable { mutableStateOf(false) }
                 var firstLaunchChecked by rememberSaveable { mutableStateOf(false) }
+                val showServerSetupDialog = serverSetupDialogVisible.value
 
                 // 等 DataStore 读出真实设置后再判断是否首次启动，避免默认值导致的弹窗闪烁
                 LaunchedEffect(settingsLoaded) {
@@ -82,6 +87,9 @@ class MainActivity : ComponentActivity() {
                         firstLaunchChecked = true
                         if (!settings.firstLaunchPermissionPromptShown) {
                             showFirstLaunchDialog = true
+                        } else if (!settings.firstLaunchServerSetupShown && settings.serverUrl.isBlank()) {
+                            // 权限引导已展示过但还没配置服务器（例如从旧版本升级）：补一次「配置服务器」提示
+                            serverSetupDialogVisible.value = true
                         }
                     }
                 }
@@ -108,6 +116,32 @@ class MainActivity : ComponentActivity() {
                         onSkip = {
                             showFirstLaunchDialog = false
                             viewModel.markFirstLaunchPermissionPromptShown()
+                            maybeShowServerSetupDialog()
+                        },
+                    )
+                }
+
+                if (showServerSetupDialog) {
+                    FirstLaunchServerSetupDialog(
+                        initialServerUrl = settings.serverUrl,
+                        initialToken = settings.token,
+                        onSave = { url, token ->
+                            if (url.isBlank()) {
+                                "请输入服务器地址（或点「跳过」稍后再填）"
+                            } else {
+                                val err = viewModel.saveConnectionConfig(url, token, settings.deviceName)
+                                if (err == null) {
+                                    viewModel.markFirstLaunchServerSetupShown()
+                                    serverSetupDialogVisible.value = false
+                                    toast("服务器配置已保存，可在「设置」页修改")
+                                }
+                                err
+                            }
+                        },
+                        onSkip = {
+                            viewModel.markFirstLaunchServerSetupShown()
+                            serverSetupDialogVisible.value = false
+                            toast("已跳过，可稍后在「设置」页填写服务器地址和 Token")
                         },
                     )
                 }
@@ -147,6 +181,15 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshSystemPerms()
         viewModel.redetectPrivilege()
         toast("授权引导已完成，可在「权限」页查看各项授权状态")
+        maybeShowServerSetupDialog()
+    }
+
+    /** 权限引导结束（授权完成或跳过）后：若首次启动且尚未配置服务器，弹出「配置服务器」对话框（可跳过）。 */
+    private fun maybeShowServerSetupDialog() {
+        val s = viewModel.settings.value
+        if (!s.firstLaunchServerSetupShown && s.serverUrl.isBlank()) {
+            serverSetupDialogVisible.value = true
+        }
     }
 
     /** 推进授权流程；遇到需要等待系统弹窗/页面返回的步骤就停下，由对应回调再次调用本方法继续。 */

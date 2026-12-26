@@ -33,6 +33,7 @@ class SettingsRepository(private val context: Context) {
         val STATUS_INTERVAL_SEC = intPreferencesKey("status_interval_sec")
         val LOG_LEVEL = stringPreferencesKey("log_level")
         val FIRST_LAUNCH_PERM_PROMPT_SHOWN = booleanPreferencesKey("first_launch_perm_prompt_shown")
+        val FIRST_LAUNCH_SERVER_SETUP_SHOWN = booleanPreferencesKey("first_launch_server_setup_shown")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data
@@ -48,7 +49,7 @@ class SettingsRepository(private val context: Context) {
             token = p[Keys.TOKEN] ?: "",
             deviceName = p[Keys.DEVICE_NAME] ?: defaultName,
             autoReconnect = p[Keys.AUTO_RECONNECT] ?: true,
-            allowInsecureWs = p[Keys.ALLOW_INSECURE_WS] ?: false,
+            allowInsecureWs = p[Keys.ALLOW_INSECURE_WS] ?: true,
             bootStart = p[Keys.BOOT_START] ?: false,
             screenScale = p[Keys.SCREEN_SCALE] ?: AppSettings.SCALE_720P,
             screenBitRateKbps = p[Keys.SCREEN_BITRATE_KBPS] ?: 4000,
@@ -56,6 +57,7 @@ class SettingsRepository(private val context: Context) {
             statusIntervalSec = p[Keys.STATUS_INTERVAL_SEC] ?: 5,
             logLevel = p[Keys.LOG_LEVEL] ?: "INFO",
             firstLaunchPermissionPromptShown = p[Keys.FIRST_LAUNCH_PERM_PROMPT_SHOWN] ?: false,
+            firstLaunchServerSetupShown = p[Keys.FIRST_LAUNCH_SERVER_SETUP_SHOWN] ?: false,
         )
     }
 
@@ -88,6 +90,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setFirstLaunchPermissionPromptShown(value: Boolean) = edit {
         it[Keys.FIRST_LAUNCH_PERM_PROMPT_SHOWN] = value
+    }
+
+    suspend fun setFirstLaunchServerSetupShown(value: Boolean) = edit {
+        it[Keys.FIRST_LAUNCH_SERVER_SETUP_SHOWN] = value
     }
 
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {

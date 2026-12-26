@@ -9,8 +9,8 @@ data class AppSettings(
     /** 设备名，默认取 Build.MODEL */
     val deviceName: String = "",
     val autoReconnect: Boolean = true,
-    /** 是否允许明文 ws://（仅局域网/调试，默认关闭） */
-    val allowInsecureWs: Boolean = false,
+    /** 是否允许明文 ws://（默认允许；关闭后仅允许加密的 wss://） */
+    val allowInsecureWs: Boolean = true,
     val bootStart: Boolean = false,
     /** 投屏分辨率缩放：original | 1080p | 720p */
     val screenScale: String = "720p",
@@ -24,6 +24,8 @@ data class AppSettings(
     val logLevel: String = "INFO",
     /** 首次启动的「授予全部权限」引导是否已展示（跳过或开始授权后置 true，不再重复弹出） */
     val firstLaunchPermissionPromptShown: Boolean = false,
+    /** 首次启动的「配置服务器」对话框是否已展示（保存或跳过后置 true，不再重复弹出） */
+    val firstLaunchServerSetupShown: Boolean = false,
 ) {
     val isConfigured: Boolean get() = serverUrl.isNotBlank()
 
