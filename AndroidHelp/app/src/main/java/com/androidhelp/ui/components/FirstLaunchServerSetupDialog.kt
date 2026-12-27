@@ -53,7 +53,6 @@ fun FirstLaunchServerSetupDialog(
                         error = null
                     },
                     label = { Text("服务器地址") },
-                    placeholder = { Text("ws://xg-2.frp.one:30342/ 或 wss://your.server:8443/") },
                     supportingText = { Text("默认已允许明文 ws://；支持完整 URL，根路径为 /") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

@@ -43,7 +43,7 @@ object ServerEndpoint {
             throw EndpointException("不支持的协议「$scheme」，只支持 wss://（或显式开启后使用 ws://）")
         }
         if (uri.userInfo != null) throw EndpointException("服务器地址中不要包含用户名密码，鉴权请使用 Token")
-        val host = uri.host ?: throw EndpointException("服务器地址缺少主机名，例如 wss://example.com:8443/")
+        val host = uri.host ?: throw EndpointException("服务器地址缺少主机名")
         if (host.isBlank()) throw EndpointException("服务器地址缺少主机名")
         val port = when {
             uri.port != -1 -> uri.port
