@@ -32,13 +32,13 @@ AndroidHelp 是一套 **Android 远程协助方案**：手机端（被控端）�
 
 ## 📦 发布资产
 
-GitHub Releases（`v1.1.0`）提供：
+GitHub Releases（`v1.1.1`）提供：
 
 | 资产 | 说明 |
 | --- | --- |
-| `AndroidHelp-v1.1.0-release.apk` | Android 客户端 release 包（R8 混淆 + 资源收缩，已用发布密钥签名，versionName 1.1.0） |
+| `AndroidHelp-v1.1.1-release.apk` | Android 客户端 release 包（R8 混淆 + 资源收缩，已用发布密钥签名，versionName 1.1.1） |
 | `AndroidHelp-debug.apk` | Android 客户端 debug 包（与 release 包签名不同，二者不能覆盖安装） |
-| `AndroidHelpServer.exe` | Windows 服务端 v1.1.0（x64），双击即可运行 |
+| `AndroidHelpServer.exe` | Windows 服务端 v1.1.1（x64），双击即可运行 |
 | `AndroidHelp-src.zip` | Android 客户端源码快照（不含签名密钥与本机文件） |
 | `AndroidHelpServer-src.zip` | Windows 服务端源码快照 |
 
